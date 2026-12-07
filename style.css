@@ -127,6 +127,11 @@ table.pos td { padding: 3px 4px; vertical-align: top; }
 table.pos th.wide { width: 45%; }
 table.pos td.sum { text-align: right; white-space: nowrap; padding-top: 9px; font-variant-numeric: tabular-nums; }
 table.pos input.num { text-align: right; }
+table.pos textarea.schritte {
+  display: block; margin-top: 4px; min-height: 32px; resize: none; overflow: hidden;
+  font-size: 13px; line-height: 1.45; color: var(--text); background: #fafbfc;
+}
+table.pos textarea.schritte::placeholder { color: #9aa4b0; }
 table.pos td.posnr { width: 40px; text-align: center; padding-top: 9px; color: var(--muted); font-variant-numeric: tabular-nums; }
 table.pos td:has(input[data-feld=nr]) { width: 15%; }
 table.pos td:has(input.num) { width: 9%; }

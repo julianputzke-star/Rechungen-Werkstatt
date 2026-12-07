@@ -49,6 +49,9 @@
     return { arbeiten, teile, sonstiges, lohn, teileSumme, sonst, netto, satz, mwst, brutto: runde(netto + mwst), klein, stunden };
   }
 
+  // Arbeitsschritte: eine Zeile = ein Stichpunkt (selbst getippte Striche/Punkte werden vereinheitlicht)
+  const schritteListe = (txt) => String(txt || '').split(/\r?\n/)
+    .map((z) => z.trim().replace(/^[-–•*·]\s*/, '')).filter(Boolean);
   const leer = (p) => !String(p.bez || '').trim() && !p.gesamt;
 
   function erstellePdf(inv, s) {
@@ -229,7 +232,7 @@
       ]);
     };
     abschnitt('Arbeitslohn', t.arbeiten,
-      (a) => ({ nr: '', bez: a.bez, menge: dez(zahl(a.std)), einheit: 'Std.', preis: a.satz }),
+      (a) => ({ nr: '', bez: [a.bez, ...schritteListe(a.schritte).map((z) => '• ' + z)].filter(Boolean).join('\n'), menge: dez(zahl(a.std)), einheit: 'Std.', preis: a.satz }),
       'Summe Arbeitslohn', t.lohn);
     abschnitt('Ersatzteile', t.teile,
       (p) => ({ nr: p.nr, bez: p.bez, menge: dez(zahl(p.menge), 0, 2), einheit: p.einheit, preis: p.preis }),
@@ -338,7 +341,7 @@
 
     // ---------- Unterschrift / Stempel ----------
     if (inv.unterschrift || inv.kundenunterschrift) {
-      y = platz(doc, y + 3, 30, s, inv);
+      y = platz(doc, y - 2, 22, s, inv); // ca. 2 cm Platz für Stempel über der Linie
       const linieY = y + 20; // Platz für Stempel über der Linie
       const ortDatum = [s.ort, datumDE(inv.datum)].filter(Boolean).join(', ');
       doc.setDrawColor(60);
