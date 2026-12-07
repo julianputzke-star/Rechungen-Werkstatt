@@ -79,7 +79,7 @@
     return m ? parseInt(m[1], 10) : 0;
   }
 
-  const neueArbeit = () => ({ nr: '', bez: '', std: '', satz: settings.stundensatz, rabatt: '' });
+  const neueArbeit = () => ({ nr: '', bez: '', schritte: '', std: '', satz: settings.stundensatz, rabatt: '' });
   const neuesTeil = () => ({ nr: '', bez: '', menge: '1', einheit: 'Stk.', preis: '', rabatt: '' });
   const neuesSonst = () => ({ nr: '', bez: '', menge: '1', einheit: 'Stk.', preis: '', rabatt: '' });
 
@@ -208,7 +208,7 @@
             if (feld === 'bez') {
               const v = window.__vorschlag && window.__vorschlag[art].get(inp.value);
               if (v) { // bekannte Position: Werte übernehmen
-                (art === 'teile' ? ['nr', 'preis', 'einheit'] : ['satz', 'preis', 'einheit', 'std']).forEach((k) => { if (v[k] !== undefined && v[k] !== '' && (k !== 'std' || !p.std)) p[k] = v[k]; });
+                (art === 'teile' ? ['nr', 'preis', 'einheit'] : ['satz', 'preis', 'einheit', 'std', 'schritte']).forEach((k) => { if (v[k] !== undefined && v[k] !== '' && ((k !== 'std' && k !== 'schritte') || !p[k])) p[k] = v[k]; });
                 positionenZeichnen();
                 const neu = document.getElementById(art + 'Body').children[i].querySelector('[data-feld="bez"]');
                 neu.focus(); neu.setSelectionRange(neu.value.length, neu.value.length);
@@ -218,6 +218,19 @@
             geaendert();
           });
           td.appendChild(inp);
+          if (art === 'arbeiten' && feld === 'bez') {
+            // Mehrzeiliges Feld für Arbeitsschritte (Eingabetaste = neuer Stichpunkt)
+            const ta = document.createElement('textarea');
+            ta.className = 'schritte';
+            ta.rows = 1;
+            ta.dataset.feld = 'schritte';
+            ta.placeholder = 'Arbeitsschritte (optional) – je Zeile ein Stichpunkt';
+            ta.value = p.schritte || '';
+            const hoehe = () => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 2 + 'px'; };
+            ta.addEventListener('input', () => { p.schritte = ta.value; hoehe(); geaendert(); });
+            td.appendChild(ta);
+            requestAnimationFrame(hoehe);
+          }
           tr.appendChild(td);
         });
         const sum = document.createElement('td');

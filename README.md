@@ -28,7 +28,7 @@ Unter **Einstellungen** Bankverbindung, E-Mail, Stundensatz und optional Steuern
 - **Halterdaten**: Anrede, Firma, Name, Anschrift, Telefon, E-Mail
 - **Fahrzeugdaten**: Kennzeichen, Hersteller, Modell, FIN, Erstzulassung, km-Stand, HSN/TSN, Motorcode, Annahmedatum
 - **Positionen in drei Blöcken**, jeweils mit Zwischensumme:
-  - *Arbeitslohn*: Arbeitszeit in Stunden × Stundensatz (Standardsatz aus den Einstellungen, pro Position änderbar)
+  - *Arbeitslohn*: Arbeitszeit in Stunden × Stundensatz (Standardsatz aus den Einstellungen, pro Position änderbar). Unter jeder Arbeit gibt es ein Feld für **Arbeitsschritte**: je Zeile ein Stichpunkt, auf der PDF als Aufzählung.
   - *Ersatzteile*: Teile-Nr., Bezeichnung, Menge, Einheit, Einzelpreis
   - *Sonstiges*: Öl, Kleinmaterial, Entsorgung, Fremdleistungen usw.
   - Rabatt in % pro Position möglich. Die Spalte erscheint nur, wenn ein Rabatt vergeben wurde.
