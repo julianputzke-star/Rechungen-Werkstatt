@@ -18,7 +18,7 @@
 <header class="topbar">
   <div class="brand"><span id="brandName">Putzke KFZ-Technik</span> <small>Rechnungsprogramm</small></div>
   <nav>
-    <button class="tab active" data-tab="rechnung">Rechnung</button>
+    <button class="tab active" data-tab="rechnung">Erstellen</button>
     <button class="tab" data-tab="archiv">Archiv</button>
     <button class="tab" data-tab="einstellungen">Einstellungen</button>
     <button class="tab install hidden" id="btnInstall" title="Programm als App auf diesem Gerät installieren">⬇ Als App installieren</button>
@@ -31,6 +31,10 @@
 <section id="tab-rechnung" class="tabpane active">
   <div class="layout">
     <div class="formcol">
+      <div class="seg" id="typWahl" role="group" aria-label="Belegart">
+        <button data-typ="rechnung">Rechnung</button>
+        <button data-typ="kva">Kostenvoranschlag</button>
+      </div>
       <div class="toolbar">
         <button id="btnNeu">+ Neue Rechnung</button>
         <label class="search">Stammkunde/Fahrzeug übernehmen:
@@ -40,26 +44,28 @@
       </div>
 
       <div class="card">
-        <h2>Rechnungsdaten</h2>
+        <h2 id="titelDaten">Rechnungsdaten</h2>
+        <p class="kvabezug nur-rechnung hidden" id="kvaBezug"></p>
         <div class="grid g4">
-          <label>Rechnungs-Nr.<input id="r_nr"></label>
-          <label>Rechnungsdatum<input id="r_datum" type="date"></label>
-          <label>Leistungsdatum<input id="r_leistungsdatum" type="date"></label>
+          <label><span id="lblNr">Rechnungs-Nr.</span><input id="r_nr"></label>
+          <label><span id="lblDatum">Rechnungsdatum</span><input id="r_datum" type="date"></label>
+          <label class="nur-rechnung">Leistungsdatum<input id="r_leistungsdatum" type="date"></label>
+          <label class="nur-kva">Gültig bis<input id="r_gueltig" type="date"></label>
           <label>Kunden-Nr.<input id="r_kundennr"></label>
           <label>Auftrags-Nr.<input id="r_auftragsnr"></label>
-          <label>Zahlungsart
+          <label class="nur-rechnung">Zahlungsart
             <select id="r_zahlungsart">
               <option value="ueberweisung">Überweisung</option>
               <option value="bar">Bar bezahlt</option>
               <option value="karte">EC-/Kartenzahlung</option>
             </select>
           </label>
-          <label>Zahlungsziel (Tage)<input id="r_zahlungsziel" inputmode="numeric"></label>
+          <label class="nur-rechnung">Zahlungsziel (Tage)<input id="r_zahlungsziel" inputmode="numeric"></label>
         </div>
       </div>
 
       <div class="card">
-        <h2>Fahrzeughalter / Rechnungsempfänger</h2>
+        <h2>Fahrzeughalter / <span id="lblEmpfaenger">Rechnungsempfänger</span></h2>
         <div class="grid g4">
           <label>Anrede
             <select id="k_anrede"><option></option><option>Herr</option><option>Frau</option><option>Firma</option></select>
@@ -120,10 +126,10 @@
 
       <div class="card">
         <h2>Hinweise &amp; Abschluss</h2>
-        <label>Bemerkung auf der Rechnung (optional)<textarea id="r_bemerkung" rows="3" placeholder="z. B. Nächster Service bei 150.000 km. Altteile wurden auf Wunsch entsorgt."></textarea></label>
+        <label><span id="lblBemerkung">Bemerkung auf der Rechnung (optional)</span><textarea id="r_bemerkung" rows="3" placeholder="z. B. Nächster Service bei 150.000 km. Altteile wurden auf Wunsch entsorgt."></textarea></label>
         <div class="checks">
           <label class="chk"><input type="checkbox" id="r_unterschrift"> Feld für Unterschrift &amp; Stempel</label>
-          <label class="chk"><input type="checkbox" id="r_kundenunterschrift"> Feld „Fahrzeug übernommen“ (Unterschrift Kunde)</label>
+          <label class="chk"><input type="checkbox" id="r_kundenunterschrift"> <span id="lblKundenUnterschrift">Feld „Fahrzeug übernommen“ (Unterschrift Kunde)</span></label>
         </div>
       </div>
     </div>
@@ -134,6 +140,7 @@
         <table class="sums" id="sumTable"></table>
         <div class="actions">
           <button class="primary" id="btnPdf">PDF erstellen &amp; speichern</button>
+          <button class="primary nur-kva" id="btnUebernehmen">→ Als Rechnung übernehmen</button>
           <button id="btnSpeichern">Im Archiv speichern</button>
           <button id="btnVorschau">Vorschau aktualisieren</button>
         </div>
@@ -151,14 +158,19 @@
 <section id="tab-archiv" class="tabpane">
   <div class="card">
     <div class="toolbar">
-      <h2>Gespeicherte Rechnungen</h2>
+      <h2>Gespeicherte Belege</h2>
+      <div class="seg klein" id="archivTyp" role="group" aria-label="Filter">
+        <button data-f="alle" class="active">Alle</button>
+        <button data-f="rechnung">Rechnungen</button>
+        <button data-f="kva">KVA</button>
+      </div>
       <input id="archivFilter" placeholder="Suchen (Nr., Name, Kennzeichen) …">
     </div>
     <table class="list">
       <thead><tr><th>Nr.</th><th>Datum</th><th>Kunde</th><th>Fahrzeug</th><th class="r">Betrag</th><th>Status</th><th></th></tr></thead>
       <tbody id="archivBody"></tbody>
     </table>
-    <p class="muted" id="archivLeer">Noch keine Rechnungen gespeichert.</p>
+    <p class="muted" id="archivLeer">Noch keine Belege gespeichert.</p>
   </div>
   <div class="card">
     <h2>Datensicherung</h2>
@@ -224,6 +236,16 @@
       <label class="span4">Schlusstext<textarea data-s="schlusstext" rows="2"></textarea></label>
     </div>
   </div>
+  <div class="card">
+    <h2>Kostenvoranschlag</h2>
+    <div class="grid g4">
+      <label>KVA-Präfix<input data-s="kvaPrefix" placeholder="KVA-"></label>
+      <label>Letzte KVA-Nr.<input data-s="letzteKvaNr" inputmode="numeric"></label>
+      <label>Gültigkeit (Tage)<input data-s="kvaGueltigkeit" inputmode="numeric"></label>
+      <label class="span4">Einleitungstext KVA<input data-s="kvaEinleitung"></label>
+      <label class="span4">Schlusstext KVA<textarea data-s="kvaSchlusstext" rows="3"></textarea></label>
+    </div>
+  </div>
   <p class="muted">Änderungen werden automatisch gespeichert.</p>
 </section>
 </main>
@@ -232,6 +254,7 @@
   <div><small>Gesamt</small><b id="mobileSumme">0,00 €</b></div>
   <button id="mBtnSpeichern">Speichern</button>
   <button class="primary" id="mBtnPdf">PDF erstellen</button>
+  <button class="primary nur-kva" id="mBtnUebernehmen">→ Rechnung</button>
 </div>
 
 <div id="toast" class="toast"></div>

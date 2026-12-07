@@ -24,6 +24,20 @@ body {
 nav { display: flex; gap: 4px; }
 .tab { background: transparent; color: #fff; border: 1px solid transparent; }
 .tab.install { border-color: rgba(255,255,255,.5); }
+
+/* Umschalter Rechnung / Kostenvoranschlag */
+.seg { display: inline-flex; border: 1px solid var(--accent); border-radius: 7px; overflow: hidden; margin-bottom: 12px; }
+.seg button { border: 0; border-radius: 0; background: #fff; color: var(--accent); padding: 9px 18px; font-weight: 600; }
+.seg button + button { border-left: 1px solid var(--accent); }
+.seg button.active { background: var(--accent); color: #fff; }
+.seg.klein { margin: 0; }
+.seg.klein button { padding: 5px 12px; font-weight: 500; font-size: 13px; }
+html:not(.doc-kva) .nur-kva { display: none !important; }
+html.doc-kva .nur-rechnung { display: none !important; }
+html.doc-kva .card h2#titelDaten { color: #8a5a00; }
+.kvabezug { margin: -4px 0 10px; font-size: 13px; color: var(--muted); }
+.badge.kva { background: #fdecc8; color: #7a4f00; margin-right: 6px; }
+.badge.done { background: #e3e8f0; color: var(--accent); }
 .tab.reload { font-size: 20px; line-height: 1; padding: 6px 12px; margin-left: 6px; border-color: rgba(255,255,255,.35); }
 nav { flex-wrap: wrap; }
 .tab.active { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.3); }

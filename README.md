@@ -42,6 +42,14 @@ Unter **Einstellungen** Bankverbindung, E-Mail, Stundensatz und optional Steuern
 - **Vorschläge**: Bereits verwendete Arbeiten und Teile werden beim Tippen vorgeschlagen, samt Preis und Teile-Nr.
 - **Datensicherung** als JSON-Datei (Export und Import)
 
+## Kostenvoranschlag (KVA)
+
+- Oben im Reiter **Erstellen** zwischen **Rechnung** und **Kostenvoranschlag** umschalten.
+- KVAs haben einen **eigenen Nummernkreis** (z. B. `KVA-2026-0001`). Rechnungsnummern bleiben dadurch lückenlos fortlaufend.
+- Auf dem KVA stehen „Gültig bis“ (voreingestellt 30 Tage), ein Hinweis zur Unverbindlichkeit und optional das Feld „Auftrag erteilt – Unterschrift Kunde“.
+- **„→ Als Rechnung übernehmen“** erstellt aus dem KVA eine neue Rechnung mit allen Kunden-, Fahrzeug- und Positionsdaten. Die Rechnung kann danach frei bearbeitet werden, z. B. um tatsächliche Arbeitszeiten einzutragen. Sie verweist auf die KVA-Nummer, und der KVA wird im Archiv als übernommen markiert.
+- Texte, Präfix und Gültigkeit lassen sich unter **Einstellungen → Kostenvoranschlag** ändern.
+
 ## Aufbau der Rechnung
 
 Das Layout folgt dem, was bei Werkstatt-Rechnungen in Deutschland üblich ist (Freie Werkstatt / Meisterbetrieb, Briefbogen nach DIN 5008):

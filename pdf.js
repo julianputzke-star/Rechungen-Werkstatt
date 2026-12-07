@@ -57,8 +57,11 @@
     const t = berechne(inv, s);
     const k = inv.kunde || {}, f = inv.fahrzeug || {};
     const firmaZeile = [s.firma, s.zusatz].filter(Boolean).join(' ');
+    const kva = inv.typ === 'kva';
+    const titel = kva ? 'Kostenvoranschlag' : 'Rechnung';
+    const gueltigBis = kva ? (inv.gueltigBis || plusTage(inv.datum, s.kvaGueltigkeit || 30)) : '';
 
-    doc.setProperties({ title: `Rechnung ${inv.nr || ''}`, author: s.firma || '', creator: 'Werkstatt-Rechnungen' });
+    doc.setProperties({ title: `${titel} ${inv.nr || ''}`, author: s.firma || '', creator: 'Werkstatt-Rechnungen' });
 
     // ---------- Kopf ----------
     let kopfX = L;
@@ -123,13 +126,20 @@
     adresse.forEach((z, i) => doc.text(z, L, 57 + i * 5));
 
     // ---------- Infoblock rechts ----------
-    const info = [
+    const info = (kva ? [
+      ['KVA-Nr.', inv.nr],
+      ['Datum', datumDE(inv.datum)],
+      ['Gültig bis', datumDE(gueltigBis)],
+      ['Kunden-Nr.', inv.kundennr],
+      ['Auftrags-Nr.', inv.auftragsnr],
+    ] : [
       ['Rechnungs-Nr.', inv.nr],
       ['Rechnungsdatum', datumDE(inv.datum)],
       ['Leistungsdatum', datumDE(inv.leistungsdatum || inv.datum)],
       ['Kunden-Nr.', inv.kundennr],
       ['Auftrags-Nr.', inv.auftragsnr],
-    ].filter(([, v]) => v);
+      ['Kostenvoranschlag', inv.kvaNr],
+    ]).filter(([, v]) => v);
     doc.setFontSize(9);
     info.forEach(([lab, val], i) => {
       const y = 52 + i * 5;
@@ -145,10 +155,10 @@
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(16);
     doc.setTextColor(...ACCENT);
-    doc.text('Rechnung', L, 97);
+    doc.text(titel, L, 97);
     doc.setFontSize(11);
     doc.setTextColor(20);
-    if (inv.nr) doc.text(`Nr. ${inv.nr}`, L + doc.getStringUnitWidth('Rechnung') * 16 / doc.internal.scaleFactor + 3, 97);
+    if (inv.nr) doc.text(`Nr. ${inv.nr}`, L + doc.getStringUnitWidth(titel) * 16 / doc.internal.scaleFactor + 3, 97);
 
     // ---------- Fahrzeugdaten ----------
     let y = 101;
@@ -187,7 +197,7 @@
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
     doc.setTextColor(20);
-    const einl = doc.splitTextToSize(s.einleitung || '', W);
+    const einl = doc.splitTextToSize((kva ? s.kvaEinleitung : s.einleitung) || '', W);
     if (einl.length && einl[0]) { doc.text(einl, L, y); y += einl.length * 4.6 + 2; }
 
     // ---------- Positionen ----------
@@ -284,7 +294,7 @@
     doc.setTextColor(255);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(11);
-    doc.text(t.klein ? 'Gesamtbetrag' : 'Rechnungsbetrag', sx, y + 5.6);
+    doc.text(t.klein || kva ? 'Gesamtbetrag' : 'Rechnungsbetrag', sx, y + 5.6);
     doc.text(euro(t.brutto), R - 1.5, y + 5.6, { align: 'right' });
     y += 8;
     if (t.klein) {
@@ -302,9 +312,11 @@
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
     const texte = [];
-    if (!inv.leistungsdatum) texte.push('Das Leistungsdatum entspricht dem Rechnungsdatum.');
     const betragWort = t.klein ? 'Gesamtbetrag' : 'Rechnungsbetrag';
-    if (inv.zahlungsart === 'bar') texte.push(`Der ${betragWort} wurde in bar dankend erhalten.`);
+    if (kva) {
+      texte.push(`Dieser Kostenvoranschlag ist gültig bis zum ${datumDE(gueltigBis)}.`);
+    } else if (!inv.leistungsdatum) texte.push('Das Leistungsdatum entspricht dem Rechnungsdatum.');
+    if (kva) { /* kein Zahlungshinweis */ } else if (inv.zahlungsart === 'bar') texte.push(`Der ${betragWort} wurde in bar dankend erhalten.`);
     else if (inv.zahlungsart === 'karte') texte.push(`Der ${betragWort} wurde per EC-/Kartenzahlung beglichen.`);
     else {
       const ziel = parseInt(inv.zahlungsziel, 10);
@@ -314,7 +326,8 @@
     }
     const bloecke = [texte.join('\n')];
     if (inv.bemerkung) bloecke.push(inv.bemerkung);
-    if (s.schlusstext) bloecke.push(s.schlusstext);
+    const schluss = kva ? s.kvaSchlusstext : s.schlusstext;
+    if (schluss) bloecke.push(schluss);
     bloecke.forEach((b, i) => {
       if (!b.trim()) return;
       const lines = doc.splitTextToSize(b.trim(), W);
@@ -333,7 +346,7 @@
       const label = (txt, x) => { doc.setFontSize(7.5); doc.setTextColor(...GREY); doc.text(txt, x, linieY + 4); doc.setTextColor(20); };
       if (inv.kundenunterschrift) {
         doc.line(L, linieY, L + 72, linieY);
-        label('Fahrzeug ordnungsgemäß übernommen – Datum, Unterschrift Kunde', L);
+        label(kva ? 'Auftrag erteilt – Datum, Unterschrift Kunde' : 'Fahrzeug ordnungsgemäß übernommen – Datum, Unterschrift Kunde', L);
       } else {
         doc.setFontSize(9.5);
         doc.text(ortDatum, L, linieY - 1.5);
@@ -376,7 +389,7 @@
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(...GREY);
     doc.setFontSize(9);
-    doc.text(`Rechnung Nr. ${inv.nr || ''} – Fortsetzung`, R, 15, { align: 'right' });
+    doc.text(`${inv.typ === 'kva' ? 'Kostenvoranschlag' : 'Rechnung'} Nr. ${inv.nr || ''} – Fortsetzung`, R, 15, { align: 'right' });
     doc.setDrawColor(...ACCENT);
     doc.setLineWidth(0.4);
     doc.line(L, 18, R, 18);
