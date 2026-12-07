@@ -351,7 +351,9 @@
       const datei = new File([blob], name, { type: typ });
       if (navigator.canShare({ files: [datei] })) {
         navigator.share({ files: [datei], title: name }).catch((e) => {
-          if (e.name !== 'AbortError') dateiLink(blob, name);
+          if (e.name === 'AbortError') return; // Nutzer hat abgebrochen
+          console.error(e);
+          toast('Teilen nicht möglich (' + e.name + ') – bitte „Teilen / Sichern“ erneut antippen');
         });
         return;
       }
@@ -378,18 +380,72 @@
     return teile.replace(/[äöüÄÖÜß]/g, (c) => ersatz[c]).replace(/[^\w.-]+/g, '-').replace(/-+/g, '-') + '.pdf';
   }
 
+  // ---------- PDF-Betrachter ----------
+  // Auf iPad/iPhone erlaubt Safari das Teilen-Menü nur direkt nach einem Antippen. Deshalb wird das PDF
+  // erst erzeugt und angezeigt; „Teilen / Sichern“ ist dann ein eigenes, frisches Antippen.
+  let vwBlob = null, vwName = '', vwLauf = 0;
+  const pdfjs = window.pdfjsLib || window['pdfjs-dist/build/pdf'];
+  if (pdfjs) pdfjs.GlobalWorkerOptions.workerSrc = 'vendor/pdfjs.worker.min.js';
+
+  async function zeigePdf(doc, name) {
+    const lauf = ++vwLauf;
+    vwBlob = doc.output('blob');
+    vwName = name;
+    $('#vwTitel').textContent = name.replace(/\.pdf$/, '').replace(/_/g, ' ');
+    const seiten = $('#vwSeiten');
+    seiten.innerHTML = '<p>PDF wird geladen …</p>';
+    $('#pdfViewer').classList.remove('hidden');
+    document.body.classList.add('viewer-offen');
+    try {
+      if (!pdfjs) throw new Error('Anzeige nicht verfügbar');
+      const pdf = await pdfjs.getDocument({ data: new Uint8Array(doc.output('arraybuffer')) }).promise;
+      if (lauf !== vwLauf) return;
+      seiten.innerHTML = '';
+      const breite = Math.min(seiten.clientWidth - 32, 900);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        const basis = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: (breite / basis.width) * dpr });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(vp.width);
+        canvas.height = Math.floor(vp.height);
+        seiten.appendChild(canvas);
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+        if (lauf !== vwLauf) return;
+      }
+    } catch (e) {
+      console.error(e);
+      seiten.innerHTML = '<p>Die Vorschau kann hier nicht angezeigt werden.<br>„Teilen / Sichern“ funktioniert trotzdem.</p>';
+    }
+  }
+  function schliessePdf() {
+    vwLauf++;
+    $('#pdfViewer').classList.add('hidden');
+    document.body.classList.remove('viewer-offen');
+    $('#vwSeiten').innerHTML = '';
+  }
+  $('#vwSchliessen').addEventListener('click', schliessePdf);
+  $('#vwTeilen').addEventListener('click', () => { if (vwBlob) herunterladen(vwBlob, vwName); });
+
+  // PDF ausgeben: am Computer direkt herunterladen, auf Tablet/Handy im Betrachter anzeigen
+  function pdfAusgeben(beleg, doc = erstellePdf(beleg, settings)) {
+    if (istTouchGeraet()) zeigePdf(doc, dateiname(beleg));
+    else herunterladen(doc.output('blob'), dateiname(beleg));
+  }
+
   $('#btnPdf').addEventListener('click', () => {
     try {
-      const doc = erstellePdf(inv, settings);
+      const doc = erstellePdf(inv, settings); // erst erzeugen – nur bei Erfolg archivieren
       archivieren(true);
-      herunterladen(doc.output('blob'), dateiname(inv));
-    } catch (e) { console.error(e); toast('Fehler beim Erstellen des PDF: ' + e.message); }
+      pdfAusgeben(inv, doc);
+    } catch (e) { console.error(e); toast('Fehler beim Erstellen des PDF: ' + (e && e.message ? e.message : e)); }
   });
   $('#btnVorschau').addEventListener('click', () => {
-    if (getComputedStyle($('.preview')).display === 'none') {
-      const doc = erstellePdf(inv, settings);
-      window.open(URL.createObjectURL(doc.output('blob')), '_blank');
-    } else vorschau();
+    try {
+      if (getComputedStyle($('.preview')).display === 'none') zeigePdf(erstellePdf(inv, settings), dateiname(inv));
+      else vorschau();
+    } catch (e) { console.error(e); toast('Fehler bei der Vorschau: ' + (e && e.message ? e.message : e)); }
   });
   $('#btnSpeichern').addEventListener('click', () => archivieren(false));
   $('#mBtnSpeichern').addEventListener('click', () => archivieren(false));
@@ -532,7 +588,9 @@
       c[4].textContent = euro(r.summe || 0);
       const btn = (txt, fn, title) => { const b = document.createElement('button'); b.className = 'small'; b.textContent = txt; b.title = title || ''; b.addEventListener('click', fn); c[6].appendChild(b); };
       btn('Öffnen', () => { inv = JSON.parse(JSON.stringify(r)); formularFuellen(); speichere(KEY_ENTWURF, inv); $('.tab[data-tab="rechnung"]').click(); });
-      btn('PDF', () => herunterladen(erstellePdf(r, settings).output('blob'), dateiname(r)));
+      btn('PDF', () => {
+        try { pdfAusgeben(r); } catch (e) { console.error(e); toast('Fehler beim Erstellen des PDF: ' + (e && e.message ? e.message : e)); }
+      });
       if (istKva) btn('→ Rechnung', () => alsRechnungUebernehmen(r), 'Als Rechnung übernehmen und weiter bearbeiten');
       btn('Kopie', () => {
         inv = JSON.parse(JSON.stringify(r));

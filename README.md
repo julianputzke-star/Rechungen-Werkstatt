@@ -12,7 +12,7 @@ Ein Rechnungsprogramm für KFZ-Werkstätten. Es läuft komplett im Browser, auch
 ### Variante B: Als App installieren (Computer, Handy, Tablet)
 Dafür muss das Programm unter einer Internetadresse liegen, z. B. über GitHub Pages. Danach:
 - **Windows/Mac (Chrome oder Edge):** Adresse öffnen und oben auf **„⬇ Als App installieren“** oder auf das Installieren-Symbol in der Adressleiste klicken. Das Programm erscheint im Startmenü bzw. Dock.
-- **iPhone/iPad (Safari):** Adresse öffnen, **Teilen** → **„Zum Home-Bildschirm“**. Danach nur noch über das App-Symbol starten, nicht über Safari, denn Safari und die App haben getrennte Daten. „PDF erstellen“ öffnet das Teilen-Menü: **„In Dateien sichern“**, Drucken, Mail oder AirDrop.
+- **iPhone/iPad (Safari):** Adresse öffnen, **Teilen** → **„Zum Home-Bildschirm“**. Danach nur noch über das App-Symbol starten, nicht über Safari, denn Safari und die App haben getrennte Daten. „PDF erstellen“ und „Vorschau“ zeigen das PDF in einem eigenen Betrachter. Dort öffnet **„Teilen / Sichern“** das Teilen-Menü: **„In Dateien sichern“**, Drucken, Mail oder AirDrop.
 - **Android (Chrome):** Adresse öffnen, Menü **⋮** → **„App installieren“** bzw. „Zum Startbildschirm hinzufügen“.
 
 Die installierte App funktioniert danach auch **ohne Internet**. Ist Internet da, lädt sie Updates automatisch.
@@ -102,4 +102,4 @@ Alle Daten (Einstellungen, Archiv, aktueller Entwurf) liegen **nur im Browser au
 - `pdf.js`: PDF-Layout
 - `style.css`: Gestaltung
 - `manifest.webmanifest`, `sw.js`, `icons/`: App-Installation und Offline-Betrieb
-- `vendor/`: [jsPDF](https://github.com/parallax/jsPDF) 2.5.2 und [jsPDF-AutoTable](https://github.com/simonbengtsson/jsPDF-AutoTable) 3.8.4 (MIT-Lizenz), lokal eingebunden, damit alles offline läuft
+- `vendor/`: [jsPDF](https://github.com/parallax/jsPDF) 2.5.2 und [jsPDF-AutoTable](https://github.com/simonbengtsson/jsPDF-AutoTable) 3.8.4 (MIT-Lizenz) sowie [PDF.js](https://github.com/mozilla/pdf.js) 3.11.174 für den PDF-Betrachter (Apache-2.0), lokal eingebunden, damit alles offline läuft

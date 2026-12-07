@@ -257,10 +257,21 @@
   <button class="primary nur-kva" id="mBtnUebernehmen">→ Rechnung</button>
 </div>
 
+<!-- PDF-Betrachter (vor allem für iPad: zeigt alle Seiten und öffnet das Teilen-Menü) -->
+<div id="pdfViewer" class="viewer hidden" role="dialog" aria-modal="true" aria-labelledby="vwTitel">
+  <div class="viewer-bar">
+    <button id="vwSchliessen">✕ Schließen</button>
+    <span id="vwTitel"></span>
+    <button class="primary" id="vwTeilen">Teilen / Sichern</button>
+  </div>
+  <div class="viewer-body" id="vwSeiten"></div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+<script src="vendor/pdfjs.min.js"></script>
 <script src="pdf.js"></script>
 <script src="app.js"></script>
 </body>

@@ -1,10 +1,11 @@
 /* Service Worker: hält das Programm offline verfügbar.
    Bei jeder Programmänderung VERSION erhöhen, damit Geräte die neue Fassung laden. */
-const VERSION = 'v11';
+const VERSION = 'v12';
 const CACHE = 'rechnungen-' + VERSION;
 const DATEIEN = [
   './', './index.html', './style.css', './app.js', './pdf.js', './manifest.webmanifest',
   './vendor/jspdf.umd.min.js', './vendor/jspdf.plugin.autotable.min.js',
+  './vendor/pdfjs.min.js', './vendor/pdfjs.worker.min.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png',
 ];
 
