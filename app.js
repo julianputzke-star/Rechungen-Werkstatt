@@ -1,7 +1,7 @@
 /* Werkstatt-Rechnungen – Oberfläche, Speicherung, Archiv */
 (function () {
   'use strict';
-  const { erstellePdf, berechne, leer, zahl, euro, dez, datumDE } = window.RechnungPDF;
+  const { erstellePdf, berechne, leer, zahl, euro, dez, datumDE, plusTage } = window.RechnungPDF;
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
@@ -30,6 +30,11 @@
     einleitung: 'Für die an Ihrem Fahrzeug durchgeführten Arbeiten erlauben wir uns, wie folgt zu berechnen:',
     schlusstext: 'Vielen Dank für Ihren Auftrag und Ihr Vertrauen. Auf die ausgeführten Arbeiten und eingebauten Teile gilt die gesetzliche Gewährleistung.',
     logo: '',
+    kvaPrefix: 'KVA-',
+    letzteKvaNr: '0',
+    kvaGueltigkeit: '30',
+    kvaEinleitung: 'Für die Reparatur Ihres Fahrzeugs veranschlagen wir folgende Arbeiten und Teile:',
+    kvaSchlusstext: 'Dieser Kostenvoranschlag ist unverbindlich. Sollte sich während der Reparatur zeigen, dass die veranschlagten Kosten wesentlich überschritten werden, informieren wir Sie vorab und holen Ihr Einverständnis ein. Über Ihren Auftrag würden wir uns freuen.',
   };
 
   // ---------- Speicher ----------
@@ -58,11 +63,17 @@
   };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-  function naechsteNr() {
-    const n = (parseInt(settings.letzteNr, 10) || 0) + 1;
-    if (settings.nrFormat === 'fortlaufend') return `${settings.nrPrefix || ''}${n}`;
-    return `${settings.nrPrefix || ''}${new Date().getFullYear()}-${String(n).padStart(4, '0')}`;
+  // Getrennte Nummernkreise: KVA-Nummern verbrauchen keine Rechnungsnummern
+  const zaehlerFeld = (typ) => (typ === 'kva' ? 'letzteKvaNr' : 'letzteNr');
+  function naechsteNr(typ = 'rechnung') {
+    const n = (parseInt(settings[zaehlerFeld(typ)], 10) || 0) + 1;
+    const prefix = (typ === 'kva' ? settings.kvaPrefix : settings.nrPrefix) || '';
+    if (settings.nrFormat === 'fortlaufend') return `${prefix}${n}`;
+    return `${prefix}${new Date().getFullYear()}-${String(n).padStart(4, '0')}`;
   }
+  const typVon = (r) => (r && r.typ === 'kva' ? 'kva' : 'rechnung');
+  const typName = (r) => (typVon(r) === 'kva' ? 'Kostenvoranschlag' : 'Rechnung');
+  const gueltigAb = (datum) => plusTage(datum || heute(), parseInt(settings.kvaGueltigkeit, 10) || 30);
   function nrZaehler(nr) {
     const m = /(\d+)\s*$/.exec(String(nr || ''));
     return m ? parseInt(m[1], 10) : 0;
@@ -72,9 +83,11 @@
   const neuesTeil = () => ({ nr: '', bez: '', menge: '1', einheit: 'Stk.', preis: '', rabatt: '' });
   const neuesSonst = () => ({ nr: '', bez: '', menge: '1', einheit: 'Stk.', preis: '', rabatt: '' });
 
-  function neueRechnung() {
+  function neueRechnung(typ = 'rechnung') {
+    const kva = typ === 'kva';
     return {
-      id: uid(), nr: naechsteNr(), datum: heute(), leistungsdatum: heute(),
+      typ, id: uid(), nr: naechsteNr(typ), datum: heute(), leistungsdatum: kva ? '' : heute(),
+      gueltigBis: kva ? gueltigAb(heute()) : '',
       kundennr: '', auftragsnr: '', zahlungsart: 'ueberweisung', zahlungsziel: settings.zahlungsziel,
       kunde: { anrede: '', firma: '', vorname: '', nachname: '', strasse: '', plz: '', ort: '', tel: '', email: '' },
       fahrzeug: { kennzeichen: '', hersteller: '', modell: '', fin: '', ez: '', km: '', hsn: '', tsn: '', motor: '', annahme: '' },
@@ -98,6 +111,7 @@
     r_nr: ['nr'], r_datum: ['datum'], r_leistungsdatum: ['leistungsdatum'], r_kundennr: ['kundennr'],
     r_auftragsnr: ['auftragsnr'], r_zahlungsart: ['zahlungsart'], r_zahlungsziel: ['zahlungsziel'],
     r_bemerkung: ['bemerkung'], r_unterschrift: ['unterschrift'], r_kundenunterschrift: ['kundenunterschrift'],
+    r_gueltig: ['gueltigBis'],
   };
   ['anrede', 'firma', 'vorname', 'nachname', 'strasse', 'plz', 'ort', 'tel', 'email'].forEach((k) => { FELDER['k_' + k] = ['kunde', k]; });
   ['kennzeichen', 'hersteller', 'modell', 'fin', 'ez', 'km', 'hsn', 'tsn', 'motor', 'annahme'].forEach((k) => { FELDER['f_' + k] = ['fahrzeug', k]; });
@@ -112,7 +126,25 @@
       if (el.type === 'checkbox') el.checked = !!v; else el.value = v ?? '';
     });
     positionenZeichnen();
+    ansichtAnpassen();
     aktualisiereSummen();
+  }
+
+  // Beschriftungen und sichtbare Felder je nach Belegart
+  function ansichtAnpassen() {
+    const kva = typVon(inv) === 'kva';
+    document.documentElement.classList.toggle('doc-kva', kva);
+    $$('#typWahl button').forEach((b) => b.classList.toggle('active', b.dataset.typ === typVon(inv)));
+    $('#btnNeu').textContent = kva ? '+ Neuer Kostenvoranschlag' : '+ Neue Rechnung';
+    $('#titelDaten').textContent = kva ? 'Daten des Kostenvoranschlags' : 'Rechnungsdaten';
+    $('#lblNr').textContent = kva ? 'KVA-Nr.' : 'Rechnungs-Nr.';
+    $('#lblDatum').textContent = kva ? 'Datum' : 'Rechnungsdatum';
+    $('#lblEmpfaenger').textContent = kva ? 'Kunde' : 'Rechnungsempfänger';
+    $('#lblBemerkung').textContent = kva ? 'Bemerkung auf dem Kostenvoranschlag (optional)' : 'Bemerkung auf der Rechnung (optional)';
+    $('#lblKundenUnterschrift').textContent = kva ? 'Feld „Auftrag erteilt“ (Unterschrift Kunde)' : 'Feld „Fahrzeug übernommen“ (Unterschrift Kunde)';
+    const bezug = $('#kvaBezug');
+    bezug.textContent = !kva && inv.kvaNr ? `Erstellt aus Kostenvoranschlag ${inv.kvaNr}` : '';
+    bezug.classList.toggle('hidden', kva || !inv.kvaNr);
   }
 
   Object.entries(FELDER).forEach(([id, pfad]) => {
@@ -247,19 +279,24 @@
       html += `<tr class="sub"><td>Netto</td><td>${euro(t.netto)}</td></tr>`;
       html += `<tr><td>MwSt. ${dez(t.satz, 0, 2)} %</td><td>${euro(t.mwst)}</td></tr>`;
     }
-    html += `<tr class="total"><td>${t.klein ? 'Gesamtbetrag' : 'Rechnungsbetrag'}</td><td>${euro(t.brutto)}</td></tr>`;
+    const kvaAktiv = typVon(inv) === 'kva';
+    html += `<tr class="total"><td>${t.klein || kvaAktiv ? 'Gesamtbetrag' : 'Rechnungsbetrag'}</td><td>${euro(t.brutto)}</td></tr>`;
     if (t.klein) html += '<tr><td colspan="2" class="muted">Kleinunternehmer § 19 UStG – keine Umsatzsteuer</td></tr>';
     $('#sumTable').innerHTML = html;
     $('#mobileSumme').textContent = euro(t.brutto);
 
     const fehlt = [];
     if (!settings.inhaber) fehlt.push('Vor- und Nachname des Inhabers fehlt (Pflicht: vollständiger Name des Unternehmers) – bitte unter „Einstellungen“ eintragen.');
-    if (!t.klein && !settings.steuernr && !settings.ustid) fehlt.push('Steuernummer oder USt-IdNr. fehlt (Pflichtangabe) – bitte unter „Einstellungen“ eintragen.');
-    if (!inv.kunde.strasse || !inv.kunde.plz || !inv.kunde.ort) fehlt.push('Vollständige Anschrift des Kunden fehlt (Pflichtangabe).');
-    if (!settings.iban && inv.zahlungsart === 'ueberweisung') fehlt.push('Keine Bankverbindung hinterlegt.');
-    if (!inv.kunde.nachname && !inv.kunde.firma) fehlt.push('Name des Rechnungsempfängers fehlt.');
-    if (!inv.nr) fehlt.push('Rechnungsnummer fehlt.');
-    else if (archiv.some((r) => r.nr === inv.nr && r.id !== inv.id)) fehlt.push(`Rechnungsnummer ${inv.nr} ist bereits vergeben!`);
+    if (!kvaAktiv) {
+      // Pflichtangaben gelten für Rechnungen; ein KVA ist kein Steuerbeleg
+      if (!t.klein && !settings.steuernr && !settings.ustid) fehlt.push('Steuernummer oder USt-IdNr. fehlt (Pflichtangabe) – bitte unter „Einstellungen“ eintragen.');
+      if (!inv.kunde.strasse || !inv.kunde.plz || !inv.kunde.ort) fehlt.push('Vollständige Anschrift des Kunden fehlt (Pflichtangabe).');
+      if (!settings.iban && inv.zahlungsart === 'ueberweisung') fehlt.push('Keine Bankverbindung hinterlegt.');
+    }
+    if (!inv.kunde.nachname && !inv.kunde.firma) fehlt.push(kvaAktiv ? 'Name des Kunden fehlt.' : 'Name des Rechnungsempfängers fehlt.');
+    const nrWort = kvaAktiv ? 'KVA-Nummer' : 'Rechnungsnummer';
+    if (!inv.nr) fehlt.push(`${nrWort} fehlt.`);
+    else if (archiv.some((r) => r.nr === inv.nr && r.id !== inv.id && typVon(r) === typVon(inv))) fehlt.push(`${nrWort} ${inv.nr} ist bereits vergeben!`);
     const box = $('#hinweisBox');
     box.innerHTML = fehlt.map((f) => '⚠ ' + f).join('<br>');
     box.classList.toggle('hidden', !fehlt.length);
@@ -321,7 +358,8 @@
   }
 
   function dateiname(r) {
-    const teile = ['Rechnung', r.nr, r.kunde.nachname || r.kunde.firma, r.fahrzeug.kennzeichen]
+    const art = typVon(r) === 'kva' ? (/^KVA/i.test(r.nr || '') ? '' : 'KVA') : 'Rechnung';
+    const teile = [art, r.nr, r.kunde.nachname || r.kunde.firma, r.fahrzeug.kennzeichen]
       .filter(Boolean).join('_');
     const ersatz = { ä: 'ae', ö: 'oe', ü: 'ue', Ä: 'Ae', Ö: 'Oe', Ü: 'Ue', ß: 'ss' };
     return teile.replace(/[äöüÄÖÜß]/g, (c) => ersatz[c]).replace(/[^\w.-]+/g, '-').replace(/-+/g, '-') + '.pdf';
@@ -351,11 +389,15 @@
     kopie.summe = berechne(inv, settings).brutto;
     const i = archiv.findIndex((r) => r.id === inv.id);
     if (i >= 0) archiv[i] = { ...archiv[i], ...kopie }; else archiv.unshift(kopie);
-    const z = nrZaehler(inv.nr);
-    if (z > (parseInt(settings.letzteNr, 10) || 0)) { settings.letzteNr = String(z); speichere(KEY_SETTINGS, settings); einstellungenFuellen(); }
+    const z = nrZaehler(inv.nr), feld = zaehlerFeld(typVon(inv));
+    if (z > (parseInt(settings[feld], 10) || 0)) { settings[feld] = String(z); speichere(KEY_SETTINGS, settings); einstellungenFuellen(); }
+    if (inv.kvaId) {
+      const quelle = archiv.find((r) => r.id === inv.kvaId);
+      if (quelle) quelle.uebernommen = inv.nr;
+    }
     if (speichere(KEY_ARCHIV, archiv)) {
       $('#saveInfo').textContent = `Gespeichert: ${new Date().toLocaleString('de-DE')}`;
-      toast(still ? 'PDF erstellt und im Archiv gespeichert' : 'Rechnung im Archiv gespeichert');
+      toast(still ? 'PDF erstellt und im Archiv gespeichert' : `${typName(inv)} im Archiv gespeichert`);
     }
     kundenListe();
     vorschlaege();
@@ -364,11 +406,57 @@
 
   // ---------- Neu / Stammkunden ----------
   $('#btnNeu').addEventListener('click', () => {
-    if (!confirm('Neue, leere Rechnung anlegen? Nicht gespeicherte Änderungen der aktuellen Rechnung gehen verloren.')) return;
-    inv = neueRechnung();
+    const kva = typVon(inv) === 'kva';
+    if (!confirm(`${kva ? 'Neuen, leeren Kostenvoranschlag' : 'Neue, leere Rechnung'} anlegen? Nicht im Archiv gespeicherte Änderungen gehen verloren.`)) return;
+    inv = neueRechnung(typVon(inv));
     formularFuellen();
     geaendert();
   });
+
+  // Umschalten Rechnung <-> Kostenvoranschlag
+  $$('#typWahl button').forEach((b) => b.addEventListener('click', () => {
+    const ziel = b.dataset.typ;
+    if (ziel === typVon(inv)) return;
+    const gespeichert = archiv.some((r) => r.id === inv.id);
+    if (gespeichert) {
+      // Archivierte Belege werden nicht umgewandelt – dafür gibt es „Als Rechnung übernehmen“
+      if (!confirm(`${ziel === 'kva' ? 'Neuen, leeren Kostenvoranschlag' : 'Neue, leere Rechnung'} anlegen?\n\nDer aktuelle Beleg bleibt unverändert im Archiv.`)) return;
+      inv = neueRechnung(ziel);
+    } else {
+      // Noch nicht gespeicherter Entwurf: Eingaben behalten, nur Belegart und Nummer wechseln
+      inv.typ = ziel;
+      inv.nr = naechsteNr(ziel);
+      if (ziel === 'kva') { inv.gueltigBis = gueltigAb(inv.datum); inv.leistungsdatum = ''; delete inv.kvaNr; delete inv.kvaId; }
+      else { inv.leistungsdatum = inv.leistungsdatum || inv.datum; }
+    }
+    formularFuellen();
+    geaendert();
+  }));
+
+  // Kostenvoranschlag -> neue Rechnung mit allen Daten (danach weiter bearbeitbar)
+  function alsRechnungUebernehmen(kvaBeleg) {
+    if (kvaBeleg.uebernommen && !confirm(`Dieser Kostenvoranschlag wurde bereits als Rechnung ${kvaBeleg.uebernommen} übernommen. Trotzdem eine weitere Rechnung daraus erstellen?`)) return;
+    const neu = JSON.parse(JSON.stringify(kvaBeleg));
+    ['gueltigBis', 'uebernommen', 'gespeichert', 'summe'].forEach((k) => delete neu[k]);
+    Object.assign(neu, {
+      typ: 'rechnung', id: uid(), nr: naechsteNr('rechnung'), datum: heute(), leistungsdatum: heute(),
+      zahlungsart: 'ueberweisung', zahlungsziel: settings.zahlungsziel, bezahlt: false, kundenunterschrift: false,
+      kvaNr: kvaBeleg.nr, kvaId: kvaBeleg.id,
+      kleinunternehmer: !!settings.kleinunternehmer, mwst: settings.mwst,
+    });
+    inv = neu;
+    formularFuellen();
+    geaendert();
+    $('.tab[data-tab="rechnung"]').click();
+    window.scrollTo(0, 0);
+    toast(`Rechnung ${inv.nr} aus ${kvaBeleg.nr} erstellt – jetzt prüfen und z. B. Arbeitszeiten anpassen`);
+  }
+  const uebernehmenAktuell = () => {
+    archivieren(false); // KVA vorher sichern
+    alsRechnungUebernehmen(archiv.find((r) => r.id === inv.id) || inv);
+  };
+  $('#btnUebernehmen').addEventListener('click', uebernehmenAktuell);
+  $('#mBtnUebernehmen').addEventListener('click', uebernehmenAktuell);
 
   function kundenListe() {
     const dl = $('#kundenListe');
@@ -396,9 +484,17 @@
   });
 
   // ---------- Archiv ----------
+  let archivTyp = 'alle';
+  $$('#archivTyp button').forEach((b) => b.addEventListener('click', () => {
+    archivTyp = b.dataset.f;
+    $$('#archivTyp button').forEach((x) => x.classList.toggle('active', x === b));
+    zeigeArchiv();
+  }));
+
   function zeigeArchiv() {
     const q = $('#archivFilter').value.trim().toLowerCase();
     const liste = archiv
+      .filter((r) => archivTyp === 'alle' || typVon(r) === archivTyp)
       .filter((r) => !q || JSON.stringify([r.nr, r.kunde, r.fahrzeug.kennzeichen, r.fahrzeug.hersteller, r.fahrzeug.modell]).toLowerCase().includes(q))
       .sort((a, b) => (b.datum || '').localeCompare(a.datum || '') || (b.nr || '').localeCompare(a.nr || ''));
     const tb = $('#archivBody');
@@ -408,10 +504,15 @@
       const tr = document.createElement('tr');
       const name = [r.kunde.firma, [r.kunde.vorname, r.kunde.nachname].filter(Boolean).join(' ')].filter(Boolean).join(', ');
       const fz = [r.fahrzeug.kennzeichen, [r.fahrzeug.hersteller, r.fahrzeug.modell].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
-      const bezahlt = r.bezahlt || r.zahlungsart === 'bar' || r.zahlungsart === 'karte';
-      tr.innerHTML = `<td><b></b></td><td></td><td></td><td></td><td class="r"></td><td><span class="badge ${bezahlt ? 'paid' : ''}">${bezahlt ? 'bezahlt' : 'offen'}</span></td><td class="btns"></td>`;
+      const istKva = typVon(r) === 'kva';
+      const bezahlt = !istKva && (r.bezahlt || r.zahlungsart === 'bar' || r.zahlungsart === 'karte');
+      const status = istKva
+        ? (r.uebernommen ? '<span class="badge done"></span>' : '<span class="badge">offen</span>')
+        : `<span class="badge ${bezahlt ? 'paid' : ''}">${bezahlt ? 'bezahlt' : 'offen'}</span>`;
+      tr.innerHTML = `<td>${istKva ? '<span class="badge kva">KVA</span>' : ''}<b></b></td><td></td><td></td><td></td><td class="r"></td><td>${status}</td><td class="btns"></td>`;
       const c = tr.children;
-      c[0].firstChild.textContent = r.nr || '–';
+      c[0].querySelector('b').textContent = r.nr || '–';
+      if (istKva && r.uebernommen) c[5].firstChild.textContent = `→ Rechnung ${r.uebernommen}`;
       c[1].textContent = datumDE(r.datum);
       c[2].textContent = name;
       c[3].textContent = fz;
@@ -419,17 +520,20 @@
       const btn = (txt, fn, title) => { const b = document.createElement('button'); b.className = 'small'; b.textContent = txt; b.title = title || ''; b.addEventListener('click', fn); c[6].appendChild(b); };
       btn('Öffnen', () => { inv = JSON.parse(JSON.stringify(r)); formularFuellen(); speichere(KEY_ENTWURF, inv); $('.tab[data-tab="rechnung"]').click(); });
       btn('PDF', () => herunterladen(erstellePdf(r, settings).output('blob'), dateiname(r)));
+      if (istKva) btn('→ Rechnung', () => alsRechnungUebernehmen(r), 'Als Rechnung übernehmen und weiter bearbeiten');
       btn('Kopie', () => {
         inv = JSON.parse(JSON.stringify(r));
-        Object.assign(inv, { id: uid(), nr: naechsteNr(), datum: heute(), leistungsdatum: heute(), bezahlt: false,
+        ['uebernommen', 'kvaNr', 'kvaId', 'gespeichert', 'summe'].forEach((k) => delete inv[k]);
+        Object.assign(inv, { typ: typVon(r), id: uid(), nr: naechsteNr(typVon(r)), datum: heute(), bezahlt: false,
+          leistungsdatum: istKva ? '' : heute(), gueltigBis: istKva ? gueltigAb(heute()) : '',
           kleinunternehmer: !!settings.kleinunternehmer, mwst: settings.mwst });
         inv.fahrzeug.km = '';
         formularFuellen(); geaendert(); $('.tab[data-tab="rechnung"]').click();
-        toast('Kopie als neue Rechnung angelegt');
-      }, 'Als Vorlage für neue Rechnung verwenden');
-      if (!bezahlt) btn('✓ bezahlt', () => { r.bezahlt = true; speichere(KEY_ARCHIV, archiv); zeigeArchiv(); });
+        toast(`Kopie als neue${istKva ? 'r Kostenvoranschlag' : ' Rechnung'} angelegt`);
+      }, 'Als Vorlage für einen neuen Beleg verwenden');
+      if (!istKva && !bezahlt) btn('✓ bezahlt', () => { r.bezahlt = true; speichere(KEY_ARCHIV, archiv); zeigeArchiv(); });
       btn('Löschen', () => {
-        if (!confirm(`Rechnung ${r.nr} wirklich löschen?`)) return;
+        if (!confirm(`${typName(r)} ${r.nr} wirklich löschen?`)) return;
         archiv = archiv.filter((x) => x.id !== r.id); speichere(KEY_ARCHIV, archiv); zeigeArchiv(); kundenListe();
       });
       tb.appendChild(tr);
@@ -448,7 +552,7 @@
     try {
       const daten = JSON.parse(await file.text());
       if (!Array.isArray(daten.archiv)) throw new Error('Keine gültige Sicherungsdatei');
-      if (!confirm(`Sicherung vom ${new Date(daten.exportiert).toLocaleString('de-DE')} mit ${daten.archiv.length} Rechnungen einspielen? Rechnungen mit gleicher ID werden überschrieben, Einstellungen ersetzt.`)) return;
+      if (!confirm(`Sicherung vom ${new Date(daten.exportiert).toLocaleString('de-DE')} mit ${daten.archiv.length} Belegen einspielen? Belege mit gleicher ID werden überschrieben, Einstellungen ersetzt.`)) return;
       const ids = new Set(daten.archiv.map((r) => r.id));
       archiv = [...daten.archiv, ...archiv.filter((r) => !ids.has(r.id))];
       settings = { ...STANDARD, ...daten.einstellungen };
@@ -533,7 +637,7 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') entwurfJetzt(); });
   // Neu-laden-Knopf (in der installierten App gibt es keinen Neu-laden-Knopf des Browsers)
   $('#btnReload').addEventListener('click', async () => {
-    if (!confirm('Seite neu laden?\n\nDie aktuelle Rechnung bleibt als Entwurf gespeichert. Dabei wird auch geprüft, ob eine neue Programmversion verfügbar ist.')) return;
+    if (!confirm('Seite neu laden?\n\nDer aktuelle Beleg bleibt als Entwurf gespeichert. Dabei wird auch geprüft, ob eine neue Programmversion verfügbar ist.')) return;
     entwurfJetzt();
     try {
       const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
@@ -560,6 +664,7 @@
   document.body.className = 'tab-rechnung';
   inv = lade(KEY_ENTWURF, null) || neueRechnung();
   ['arbeiten', 'teile', 'sonstiges'].forEach((k) => { if (!Array.isArray(inv[k])) inv[k] = []; });
+  if (!inv.typ) inv.typ = 'rechnung';
   einstellungenFuellen();
   vorschlaege();
   kundenListe();
